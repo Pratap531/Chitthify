@@ -1,0 +1,82 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum EmailStatus {
+  SCHEDULED
+  SENDING
+  SENT
+  FAILED
+  CANCELLED
+}
+
+model User {
+  id        String   @id @default(uuid())
+  googleId  String?  @unique
+  email     String   @unique
+  name      String
+  avatarUrl String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  senders         Sender[]
+  slackConnection SlackConnection?
+}
+
+model Sender {
+  id        String   @id @default(uuid())
+  email     String   @unique
+  name      String?
+  createdAt DateTime @default(now())
+
+  userId String?
+  user   User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  emails Email[]
+
+  @@index([userId])
+}
+
+model Email {
+  id          String      @id @default(uuid())
+  recipient   String
+  subject     String
+  body        String
+  scheduledAt DateTime
+  status      EmailStatus @default(SCHEDULED)
+  sentAt      DateTime?
+  error       String?
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  // Used to track Elasticsearch indexing.
+  indexedAt DateTime?
+
+  senderId String
+  sender   Sender @relation(fields: [senderId], references: [id])
+
+  @@index([status, scheduledAt])
+  @@index([senderId, scheduledAt])
+  @@index([senderId, status, scheduledAt])
+}
+
+model SlackConnection {
+  id        String   @id @default(uuid())
+  userId    String   @unique
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  slackUserId String
+  slackTeamId String?
+  channelId   String?
+
+  accessToken String?
+  webhookUrl  String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
